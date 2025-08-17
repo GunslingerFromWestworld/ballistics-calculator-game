@@ -27,7 +27,7 @@ LIGHT_BLUE = (173, 216, 230)
 
 class BallisticsCalculator:
     def __init__(self):
-        self.gravity = 9.81  # m/s² (using real gravity for calculations)
+        self.gravity = 9.81  # m/s^2 (using real gravity for calculations)
         self.scale = 10  # pixels per meter for display
         
     def calculate_angles(self, initial_velocity, target_x, target_y, start_x=0, start_y=0):
@@ -36,8 +36,31 @@ class BallisticsCalculator:
         Returns (low_angle, high_angle) in degrees, or None if impossible.
         
         Using the ballistics equation:
-        tan(θ) = (v²±√(v⁴-g(gx²+2yv²))) / (gx)
+        tan(theta) = (v^2 +/- sqrt(v^4 - g(gx^2 + 2yv^2))) / (gx)
         """
+        # Convert to relative coordinates
+        dx = target_x - start_x
+        dy = start_y - target_y  # Flip y because screen coordinates are inverted
+        if dx <= 0:
+            return None, None  # Can't shoot backwards or straight up
+        v = initial_velocity
+        g = self.gravity
+        # Calculate discriminant
+        discriminant = v**4 - g * (g * dx**2 + 2 * dy * v**2)
+        if discriminant < 0:
+            return None, None  # Target is unreachable with given velocity
+        sqrt_discriminant = math.sqrt(discriminant)
+        # Two possible angles
+        angle1_rad = math.atan((v**2 - sqrt_discriminant) / (g * dx))
+        angle2_rad = math.atan((v**2 + sqrt_discriminant) / (g * dx))
+        # Convert to degrees
+        angle1_deg = math.degrees(angle1_rad)
+        angle2_deg = math.degrees(angle2_rad)
+        # Return low angle first, then high angle
+        if angle1_deg < angle2_deg:
+            return angle1_deg, angle2_deg
+        else:
+            return angle2_deg, angle1_deg
         # Convert to relative coordinates
         dx = target_x - start_x
         dy = start_y - target_y  # Flip y because screen coordinates are inverted
@@ -254,8 +277,8 @@ class BallisticsGame:
         # Calculated angles
         if self.low_angle is not None and self.high_angle is not None:
             angle_text = [
-                f"Low Angle: {self.low_angle:.1f}°",
-                f"High Angle: {self.high_angle:.1f}°"
+                f"Low Angle: {self.low_angle:.1f} deg",
+                f"High Angle: {self.high_angle:.1f} deg"
             ]
             for i, text in enumerate(angle_text):
                 color = BLUE if i == 0 else PURPLE
@@ -293,8 +316,8 @@ class BallisticsGame:
         # Physics info
         physics_info = [
             "Ballistics Equation:",
-            "tan(θ) = (v²±√(v⁴-g(gx²+2yv²))) / (gx)",
-            f"g = {self.calculator.gravity} m/s²"
+            "tan(theta) = (v^2 +/- sqrt(v^4 - g(gx^2 + 2yv^2))) / (gx)",
+            f"g = {self.calculator.gravity} m/s^2"
         ]
         
         info_y = 10
